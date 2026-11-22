@@ -1134,6 +1134,16 @@ impl SmalltalkParser {
         self.parse_expression()
     }
 
+    pub(crate) fn is_at_class_definition(&self) -> bool {
+        if self.current_token() != "IDENTIFIER" {
+            return false;
+        }
+
+        self.tokens.get(self.position).is_some_and(|next| {
+            next.kind == "KEYWORD" && next.raw == "subclass:" || next.raw == "extend"
+        })
+    }
+
     pub(crate) fn pragmas(&mut self) -> Result<Vec<String>, String> {
         let mut pragmas = Vec::new();
         while self.current_token() == "PRAGMA" {

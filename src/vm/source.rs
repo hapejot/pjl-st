@@ -88,59 +88,8 @@ impl VirtualMachine {
     pub fn compile_src(&self, src: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut parser = SmalltalkParser::new(&src)?;
 
-        while parser.current_token() == "IDENTIFIER" {
-            let class_def = parser.parse_class_definition()?;
-            match class_def {
-                SmalltalkNode::MessageInvoke { receiver, messages } => {
-                    let SmalltalkNode::Identifier(parent) = *receiver else {
-                        return Err("Class definition requires a class name".into());
-                    };
-                    let [
-                        SmalltalkNode::Message {
-                            selector,
-                            arguments,
-                        },
-                    ] = messages.as_slice()
-                    else {
-                        return Err("Expected one class definition message".into());
-                    };
-                    match (*selector, arguments.as_slice()) {
-                        ("extend", []) => {
-                            self.get_class(parent)?;
-                            parser.expect("[")?;
-                            self.process_body(&mut parser, parent)?;
-                        }
-                        ("subclass:", [SmalltalkNode::Identifier(child)]) => {
-                            trace!(target: "st::vm", "Defining class {} as subclass of {}", child, parent);
-                            parser.expect("[")?;
-                            let inst_vars = parser.parse_temporaries()?;
-                            trace!(target: "st::vm", "Instance variables: {:?}", inst_vars);
-                            let pragmas = parser.pragmas()?;
-                            if parent == "nil" {
-                                self.define_class(*child, None, inst_vars)?;
-                            } else {
-                                self.define_class(*child, Some(parent), inst_vars)?;
-                            }
-                            for pragma in pragmas {
-                                if let Some(shape) = pragma.strip_prefix("shape:") {
-                                    if let Value::Class(cls) = self.get_class(child)? {
-                                        cls.set_instance_shape(shape.trim())?;
-                                    }
-                                }
-                            }
-                            self.process_body(&mut parser, *child)?;
-                        }
-                        _ => {
-                            return Err(
-                                format!("Invalid class definition message #{selector}").into()
-                            );
-                        }
-                    }
-                }
-                x => {
-                    return Err(format!("Expected class definition, found {x:?}").into());
-                }
-            }
+        while parser.is_at_class_definition() {
+            self.compile_class_definition(&mut parser)?;
         }
         if parser.current_token() != "EOF" {
             return Err(format!(
@@ -148,6 +97,79 @@ impl VirtualMachine {
                 parser.current_token()
             )
             .into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn compile_src_and_parse_tail(
+        &self,
+        src: &str,
+    ) -> Result<SmalltalkNode, Box<dyn std::error::Error + Send + Sync>> {
+        let mut parser = SmalltalkParser::new(src)?;
+
+        while parser.is_at_class_definition() {
+            self.compile_class_definition(&mut parser)?;
+        }
+
+        let (tail, _pragmas) = parser.parse_eval_with_pragmas()?;
+        if parser.current_token() != "EOF" {
+            return Err(
+                format!("Unexpected token after source: {}", parser.current_token()).into(),
+            );
+        }
+        Ok(tail)
+    }
+
+    fn compile_class_definition(
+        &self,
+        parser: &mut SmalltalkParser,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let class_def = parser.parse_class_definition()?;
+        let SmalltalkNode::MessageInvoke { receiver, messages } = class_def else {
+            return Err(format!("Expected class definition, found {class_def:?}").into());
+        };
+        let SmalltalkNode::Identifier(parent) = *receiver else {
+            return Err("Class definition requires a class name".into());
+        };
+        let [
+            SmalltalkNode::Message {
+                selector,
+                arguments,
+            },
+        ] = messages.as_slice()
+        else {
+            return Err("Expected one class definition message".into());
+        };
+
+        match (*selector, arguments.as_slice()) {
+            ("extend", []) => {
+                self.get_class(parent)?;
+                parser.expect("[")?;
+                self.process_body(parser, parent)?;
+            }
+            ("subclass:", [SmalltalkNode::Identifier(child)]) => {
+                trace!(target: "st::vm", "Defining class {} as subclass of {}", child, parent);
+                parser.expect("[")?;
+                let inst_vars = parser.parse_temporaries()?;
+                trace!(target: "st::vm", "Instance variables: {:?}", inst_vars);
+                let pragmas = parser.pragmas()?;
+                if parent == "nil" {
+                    self.define_class(*child, None, inst_vars)?;
+                } else {
+                    self.define_class(*child, Some(parent), inst_vars)?;
+                }
+                for pragma in pragmas {
+                    if let Some(shape) = pragma.strip_prefix("shape:") {
+                        if let Value::Class(cls) = self.get_class(child)? {
+                            cls.set_instance_shape(shape.trim())?;
+                        }
+                    }
+                }
+                self.process_body(parser, *child)?;
+            }
+            _ => {
+                return Err(format!("Invalid class definition message #{selector}").into());
+            }
         }
         Ok(())
     }

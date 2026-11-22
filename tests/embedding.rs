@@ -71,7 +71,6 @@ fn interpreter_errors_cross_threads_with_original_causes_and_stacks() {
     let error = std::thread::spawn(|| {
         Interpreter::with_boot_file(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("missing-boot-file-for-test"),
-            env!("CARGO_MANIFEST_DIR"),
         )
         .err()
         .unwrap()
@@ -659,7 +658,7 @@ fn reports_parse_compile_runtime_and_bootstrap_errors() {
     }
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let error = match Interpreter::with_boot_file(root.join("boot.yaml"), root.join("missing")) {
+    let error = match Interpreter::with_boot_file(root.join("boot.yaml")) {
         Ok(_) => panic!("missing bootstrap source should fail"),
         Err(error) => error,
     };

@@ -8,6 +8,8 @@ use std::{
     },
 };
 
+use tracing::info;
+
 use crate::{
     compiler::compile_statements,
     debug::Debugger,
@@ -93,15 +95,14 @@ impl Interpreter {
     /// Load `boot.yaml` and the `smalltalk` directory under the given root.
     pub fn new(root: impl AsRef<Path>) -> Result<Self, InterpreterError> {
         let root = root.as_ref();
-        Self::with_boot_file(root.join("boot.yaml"), root.join("smalltalk"))
+        Self::with_boot_file(root.join("boot.yaml"))
     }
 
     /// Load a boot manifest and its sources from explicitly supplied paths.
-    pub fn with_boot_file(
-        boot_file: impl AsRef<Path>,
-        source_root: impl AsRef<Path>,
-    ) -> Result<Self, InterpreterError> {
+    pub fn with_boot_file(boot_file: impl AsRef<Path>) -> Result<Self, InterpreterError> {
         let boot_file = boot_file.as_ref();
+        info!("boot path: {:?}", boot_file.parent());
+        let source_root = boot_file.parent().unwrap().join("smalltalk");
         let bootstrap_error =
             |path: &Path, source: Box<dyn Error + Send + Sync>| InterpreterError::Bootstrap {
                 path: path.to_owned(),
@@ -131,7 +132,7 @@ impl Interpreter {
                 let file = file.as_str().ok_or_else(|| {
                     bootstrap_error(boot_file, "Boot file entry must be a string".into())
                 })?;
-                let path = source_root.as_ref().join(package).join(file);
+                let path = source_root.join(package).join(file);
                 let source = std::fs::read_to_string(&path)
                     .map_err(|error| bootstrap_error(&path, Box::new(error)))?;
                 vm.compile_src(&source)
@@ -211,6 +212,19 @@ impl Interpreter {
             .map_err(InterpreterError::Runtime)
     }
 
+    /// Compile leading class definitions and evaluate the remaining statements.
+    pub fn eval_file(&self, source: &str) -> Result<Value, InterpreterError> {
+        let _lease = self.source_lease()?;
+        let node = self
+            .vm
+            .compile_src_and_parse_tail(source)
+            .map_err(InterpreterError::Source)?;
+        let method = compile_statements(&node).map_err(InterpreterError::Compile)?;
+        self.vm
+            .execute_method(method)
+            .map_err(InterpreterError::Runtime)
+    }
+
     /// Evaluate statements with limits shared by their method and block calls.
     pub fn eval_with_limits(
         &self,
@@ -234,38 +248,4 @@ impl Interpreter {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn source_loading_excludes_evaluation_and_poison_is_reported() {
-        let interpreter = Interpreter::new(env!("CARGO_MANIFEST_DIR")).unwrap();
-        let lease = interpreter.source_lease().unwrap();
-        assert!(matches!(
-            interpreter.eval("^1"),
-            Err(InterpreterError::Busy(_))
-        ));
-        assert!(matches!(
-            interpreter.load_source("Object subclass: BusyClass []"),
-            Err(InterpreterError::Busy(_))
-        ));
-        drop(lease);
-        assert!(matches!(interpreter.eval("^1"), Ok(Value::Integer(1))));
-
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let _lease = interpreter.source_lease().unwrap();
-                panic!("simulate a panic while loading");
-            }))
-            .is_err()
-        );
-        assert!(matches!(
-            interpreter.eval("^1"),
-            Err(InterpreterError::StatePoisoned)
-        ));
-        assert!(matches!(
-            interpreter.load_source("Object subclass: PoisonedClass []"),
-            Err(InterpreterError::StatePoisoned)
-        ));
-    }
-}
+mod tests;

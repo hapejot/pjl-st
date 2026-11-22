@@ -7,7 +7,7 @@ kernel:
 - Iterable.st
 - Collection.st
 - SeqCollect.st
-- Arraycoll.st
+- ArrayColl.st
 - Interval.st
 - Boolean.st
 - True.st

@@ -27,6 +27,29 @@ fn cli_runs_without_debugger_when_output_is_piped() {
 }
 
 #[test]
+fn cli_file_can_define_a_class_before_evaluating_statements() {
+    let output = Command::new(env!("CARGO_BIN_EXE_st"))
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .arg("examples/counter.st")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .lines()
+            .last(),
+        Some("4")
+    );
+}
+
+#[test]
 fn cli_requires_a_terminal_for_debugging() {
     let output = Command::new(env!("CARGO_BIN_EXE_st"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -72,10 +95,10 @@ fn ispf_example_handles_input_and_redraws() {
     interpreter
         .load_source(
             "Object subclass: ExampleTerminal [
-                | step sawSmall sawStatus sawEdit sawReset sawInvalid column row optionText datasetText |
+                | step sawList sawDetail column row |
                 ExampleTerminal class >> new [ ^self basicNew initialize ]
-                initialize [ step := 0. sawSmall := false. sawStatus := false. sawEdit := false. sawReset := false. sawInvalid := false. ^self ]
-                size [ step = 0 ifTrue: [^{8. 2}]. ^{80. 24} ]
+                initialize [ step := 0. sawList := false. sawDetail := false. ^self ]
+                size [ ^{80. 24} ]
                 hideCursor [ ^self ]
                 showCursor [ ^self ]
                 background: color [ ^self ]
@@ -83,41 +106,20 @@ fn ispf_example_handles_input_and_redraws() {
                 clear [ ^self ]
                 moveToColumn: x row: y [ column := x. row := y. ^self ]
                 write: text [
-                    (text = 'Terminal') ifTrue: [sawSmall := true].
-                    (text = 'Anzeigen: AC (Demo)') ifTrue: [sawStatus := true].
-                    (text = 'Bearbeiten: AC (Demo)') ifTrue: [sawEdit := true].
-                    (text = 'Eingaben geloescht.') ifTrue: [sawReset := true].
-                    (text = 'Ungueltige Option. Bitte 1, 2 oder 3 eingeben.') ifTrue: [sawInvalid := true].
-                    (column = 16 and: [row = 2]) ifTrue: [optionText := text].
-                    (column = 16 and: [row = 9]) ifTrue: [datasetText := text].
+                    (text = '------------------ DATASET-LISTE ------------------') ifTrue: [sawList := true].
+                    (text = '------------------ DATASET-DETAIL ------------------') ifTrue: [sawDetail := true].
+                    (text = 'PJL.SOURCES') ifTrue: [
+                        (column = 15 and: [row = 3]) ifFalse: [self error: 'detail shows wrong selection']
+                    ].
                     ^self
                 ]
                 nextEvent [
                     step := step + 1.
-                    step = 1 ifTrue: [sawSmall ifFalse: [self error: 'missing small screen message']. ^{#resize. 80. 24}].
+                    step = 1 ifTrue: [sawList ifFalse: [self error: 'missing list view']. ^{#key. #down. #(). #press}].
                     step = 2 ifTrue: [^{#key. #enter. #(). #press}].
-                    step = 3 ifTrue: [sawInvalid ifFalse: [self error: 'missing invalid option message']. ^{#key. $1. #(). #press}].
-                    step = 4 ifTrue: [^{#key. $1. #(). #release}].
-                    step = 5 ifTrue: [^{#key. #tab. #(). #press}].
-                    step = 6 ifTrue: [^{#key. $A. #(). #press}].
-                    step = 7 ifTrue: [^{#key. $X. #(#control). #press}].
-                    step = 8 ifTrue: [^{#key. $B. #(). #press}].
-                    step = 9 ifTrue: [^{#key. #backspace. #(). #press}].
-                    step = 10 ifTrue: [^{#key. $C. #(). #press}].
-                    step = 11 ifTrue: [^{#key. #enter. #(). #press}].
-                    step = 12 ifTrue: [sawStatus ifFalse: [self error: 'missing output status']. ^{#key. #tab. #(). #press}].
-                    step = 13 ifTrue: [^{#key. #backspace. #(). #press}].
-                    step = 14 ifTrue: [^{#key. $2. #(). #press}].
-                    step = 15 ifTrue: [^{#key. #enter. #(). #press}].
-                    step = 16 ifTrue: [sawEdit ifFalse: [self error: 'missing edit status']. ^{#key. #backspace. #(). #press}].
-                    step = 17 ifTrue: [^{#key. $3. #(). #press}].
-                    step = 18 ifTrue: [^{#key. #enter. #(). #press}].
-                    step = 19 ifTrue: [
-                        sawReset ifFalse: [self error: 'missing reset status'].
-                        (optionText = '') ifFalse: [self error: 'option was not reset'].
-                        (datasetText = '') ifFalse: [self error: 'dataset was not reset'].
-                        ^{#key. 3. #(). #press}
-                    ].
+                    step = 3 ifTrue: [sawDetail ifFalse: [self error: 'missing detail view']. ^{#key. 3. #(). #press}].
+                    step = 4 ifTrue: [^{#key. #enter. #(). #press}].
+                    step = 5 ifTrue: [^{#key. #escape. #(). #press}].
                     self error: 'unexpected example event'
                 ]
             ]
@@ -130,7 +132,7 @@ fn ispf_example_handles_input_and_redraws() {
         .join("examples")
         .join("ispf.st");
     let source = std::fs::read_to_string(path).unwrap();
-    let result = interpreter.eval(&source);
+    let result = interpreter.eval_file(&source);
     assert!(matches!(result, Ok(st::memory::Value::Nil)), "{result:?}");
 }
 

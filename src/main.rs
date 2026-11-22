@@ -51,23 +51,30 @@ fn run_main(args: Args) -> Result<(), Box<dyn std::error::Error + 'static>> {
         return Err("--debug requires a terminal on stdin and stdout".into());
     }
 
-    let interpreter = st::Interpreter::with_boot_file(
-        &args.boot_file,
-        st::try_get_project_root()?.join("smalltalk"),
-    )?;
+    let boot_file = if std::path::Path::new(&args.boot_file).exists() {
+        args.boot_file.to_string()
+    } else {
+        if let Some(pd) = directories::ProjectDirs::from("de", "haptech", "pjl-st") {
+            pd.config_dir().join("boot.yaml").display().to_string()
+        } else {
+            todo!()
+        }
+    };
+
+    let interpreter = st::Interpreter::with_boot_file(boot_file)?;
     if args.debug {
         interpreter.set_debugger(Arc::new(st::debug::terminal::TerminalDebugger::new()))?;
     }
 
-    let src = if let Some(file) = args.input_file {
-        std::fs::read_to_string(file)?
+    if let Some(file) = args.input_file {
+        let src = std::fs::read_to_string(file)?;
+        let result = interpreter.eval_file(&src)?;
+        println!("{}", result);
     } else if let Some(expr) = args.expression {
-        expr
+        let result = interpreter.eval(&expr)?;
+        println!("{}", result);
     } else {
         println!("Please provide an input file or an expression to evaluate.");
-        return Ok(());
-    };
-    let result = interpreter.eval(&src)?;
-    println!("{}", result);
+    }
     Ok(())
 }
