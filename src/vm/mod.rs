@@ -20,6 +20,7 @@ mod primitives;
 mod source;
 mod strings;
 mod symbols;
+mod tcp;
 pub(crate) mod terminal;
 
 pub mod block;

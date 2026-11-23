@@ -1,5 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
+    net::{TcpListener, TcpStream},
     sync::{Arc, Mutex},
     vec,
 };
@@ -303,6 +304,8 @@ pub enum Value {
     ),
     Class(SmalltalkClass),
     Execution(Execution),
+    TcpListener(Arc<TcpListener>),
+    TcpStream(Arc<Mutex<TcpStream>>),
     Undefined,
     Nil,
 }
@@ -323,6 +326,8 @@ impl Value {
             (Value::NativeMethod(a), Value::NativeMethod(b)) => std::ptr::fn_addr_eq(*a, *b),
             (Value::Class(a), Value::Class(b)) => Arc::ptr_eq(&a.0, &b.0),
             (Value::Execution(a), Value::Execution(b)) => a.same_activation(b),
+            (Value::TcpListener(a), Value::TcpListener(b)) => Arc::ptr_eq(a, b),
+            (Value::TcpStream(a), Value::TcpStream(b)) => Arc::ptr_eq(a, b),
             (Value::Nil, Value::Nil) | (Value::Undefined, Value::Undefined) => true,
             _ => false,
         }

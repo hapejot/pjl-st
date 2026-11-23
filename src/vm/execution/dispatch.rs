@@ -124,6 +124,16 @@ impl Execution {
             (name, _, _) if name.starts_with("VMpr_Terminal_") => Ok(Some(
                 crate::vm::terminal::primitive(self, name, receiver, args)?,
             )),
+            (name, _, _) if name.starts_with("VMpr_TCP") => {
+                Ok(Some(crate::vm::tcp::primitive(self, name, receiver, args)?))
+            }
+            ("VMpr_Character_create" | "VMpr_UnicodeCharacter_create", _, [Value::Integer(_)]) => {
+                Ok(Some(crate::vm::characters::create(
+                    self,
+                    receiver.clone(),
+                    args.to_vec(),
+                )?))
+            }
             ("VMpr_Dictionary_bucketHash", _, [key]) => {
                 let vm = self.vm()?;
                 let builtins = [
@@ -184,6 +194,8 @@ impl Execution {
             }
             Value::Array(_) => self.vm()?.get_class("Array"),
             Value::ByteArray(_) => self.vm()?.get_class("ByteArray"),
+            Value::TcpListener(_) => self.vm()?.get_class("TCPServerSocket"),
+            Value::TcpStream(_) => self.vm()?.get_class("TCPStreamSocket"),
             Value::Method(_) | Value::NativeMethod(_) => {
                 Err("Message dispatch for method values is not implemented".into())
             }

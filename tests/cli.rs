@@ -90,6 +90,19 @@ fn terminal_operations_require_a_session() {
 }
 
 #[test]
+fn tcp_server_rejects_an_invalid_port() {
+    let interpreter = st::Interpreter::new(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let error = interpreter
+        .eval("TCPServerSocket on: 70000")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("TCP port must be between 0 and 65535"),
+        "{error}"
+    );
+}
+
+#[test]
 fn ispf_example_handles_input_and_redraws() {
     let interpreter = st::Interpreter::new(env!("CARGO_MANIFEST_DIR")).unwrap();
     interpreter

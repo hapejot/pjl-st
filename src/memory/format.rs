@@ -87,6 +87,8 @@ fn format_value(
             Err(error) => write!(f, "<Class unavailable: {error}>"),
         },
         Value::Execution(_) => write!(f, "<Execution>"),
+        Value::TcpListener(_) => write!(f, "<TCPServerSocket>"),
+        Value::TcpStream(_) => write!(f, "<TCPStreamSocket>"),
         Value::Undefined => write!(f, "undefined"),
         Value::Nil => write!(f, "nil"),
     }

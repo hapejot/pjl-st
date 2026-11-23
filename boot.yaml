@@ -25,3 +25,4 @@ local:
 - Streams.st
 - Hashing.st
 - Terminal.st
+- TCPServer.st
