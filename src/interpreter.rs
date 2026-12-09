@@ -112,9 +112,12 @@ impl Interpreter {
             .map_err(|error| bootstrap_error(boot_file, Box::new(error)))?;
         let manifest: serde_yaml::Value = serde_yaml::from_str(&manifest)
             .map_err(|error| bootstrap_error(boot_file, Box::new(error)))?;
-        let packages = manifest
-            .as_mapping()
-            .ok_or_else(|| bootstrap_error(boot_file, "Boot file must be a mapping".into()))?;
+        let packages = manifest.as_mapping().ok_or_else(|| {
+            bootstrap_error(
+                boot_file,
+                "Boot file must be a mapping\n---\n{manifest}\n---\n".into(),
+            )
+        })?;
 
         let vm =
             VirtualMachine::try_new().map_err(|error| bootstrap_error(boot_file, error.into()))?;
