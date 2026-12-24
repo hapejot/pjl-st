@@ -114,6 +114,7 @@ impl VirtualMachine {
                 execution_class: execution_class.into(),
                 st: Value::Dictionary(Arc::new(Mutex::new(st))),
                 debugger: Mutex::new(None),
+                host_primitives: Default::default(),
             }),
         })
     }
