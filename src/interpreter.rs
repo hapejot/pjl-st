@@ -242,6 +242,21 @@ impl Interpreter {
             .map_err(InterpreterError::Runtime)
     }
 
+    /// Register a host function, callable through `<primitive: name>`.
+    ///
+    /// Built-in primitives take precedence. Registering a name again replaces the
+    /// function. An error returned by the function aborts the evaluation; without a
+    /// registration the Smalltalk body of the method runs as fallback.
+    pub fn register_primitive(
+        &self,
+        name: &str,
+        function: crate::vm::HostPrimitive,
+    ) -> Result<(), InterpreterError> {
+        self.vm
+            .register_primitive(name, function)
+            .map_err(InterpreterError::Runtime)
+    }
+
     /// Install an optional debugger without transferring control of the host process.
     pub fn set_debugger(&self, debugger: Arc<dyn Debugger>) -> Result<(), InterpreterError> {
         self.vm

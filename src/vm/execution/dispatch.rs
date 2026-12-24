@@ -167,7 +167,17 @@ impl Execution {
                     self, condition, body,
                 )?))
             }
-            _ => Ok(None),
+            _ => {
+                let host = self
+                    .vm()?
+                    .state
+                    .host_primitives
+                    .read()
+                    .map_err(|e| format!("Host primitive lock: {e}"))?
+                    .get(primitive)
+                    .cloned();
+                host.map(|function| function(receiver, args)).transpose()
+            }
         }
     }
 

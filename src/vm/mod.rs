@@ -29,6 +29,10 @@ pub mod execution;
 pub mod instruction;
 pub mod register;
 
+/// Function supplied by the embedding program; receives the receiver and the arguments.
+pub type HostPrimitive =
+    Arc<dyn Fn(&Value, &[Value]) -> Result<Value, Box<dyn Error + Send + Sync>> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct VirtualMachine {
     state: Arc<VirtualMachineState>,
@@ -41,6 +45,7 @@ struct VirtualMachineState {
     execution_class: Value,
     st: Value,
     debugger: Mutex<Option<Arc<dyn Debugger>>>,
+    host_primitives: std::sync::RwLock<std::collections::HashMap<String, HostPrimitive>>,
 }
 
 impl std::fmt::Debug for VirtualMachine {
@@ -70,6 +75,19 @@ impl VirtualMachine {
             slot.replace(debugger)
         };
         drop(previous);
+        Ok(())
+    }
+
+    pub fn register_primitive(
+        &self,
+        name: &str,
+        function: HostPrimitive,
+    ) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.state
+            .host_primitives
+            .write()
+            .map_err(|e| format!("Host primitive lock: {e}"))?
+            .insert(name.to_owned(), function);
         Ok(())
     }
 

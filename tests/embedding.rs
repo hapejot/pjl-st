@@ -1738,3 +1738,48 @@ fn shared_string_mutations_are_synchronized() {
         Ok(Value::String(value)) if value.to_rust_string().unwrap() == "abcd"
     ));
 }
+
+#[test]
+fn host_primitive_receives_arguments_and_returns_value() {
+    let interpreter = interpreter();
+    let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = calls.clone();
+    interpreter
+        .register_primitive(
+            "Host_record",
+            Arc::new(move |_, args| {
+                let [Value::String(text)] = args else {
+                    return Err("string expected".into());
+                };
+                seen.lock().unwrap().push(text.to_rust_string()?);
+                Ok(Value::Integer(7))
+            }),
+        )
+        .unwrap();
+    interpreter
+        .load_source(
+            "Object subclass: HostProbe [
+                HostProbe class >> record: text [ <primitive: Host_record> ^0 ]
+            ]",
+        )
+        .unwrap();
+    assert!(matches!(
+        interpreter.eval("^HostProbe record: 'Größe'"),
+        Ok(Value::Integer(7))
+    ));
+    assert_eq!(*calls.lock().unwrap(), ["Größe"]);
+    let error = interpreter.eval("^HostProbe record: 1").unwrap_err();
+    assert!(error.to_string().contains("string expected"), "{error}");
+}
+
+#[test]
+fn unregistered_host_primitive_runs_fallback() {
+    let interpreter = interpreter();
+    interpreter
+        .load_source("Object subclass: HostProbe [ answer [ <primitive: Host_missing> ^42 ] ]")
+        .unwrap();
+    assert!(matches!(
+        interpreter.eval("^HostProbe basicNew answer"),
+        Ok(Value::Integer(42))
+    ));
+}

@@ -348,3 +348,33 @@ These are not security or wall-clock limits: they do not bound parsing,
 compilation, memory, or work performed by native code or debugger callbacks.
 Excessively high depth limits may still exhaust the Rust stack. Low-level calls
 to `Execution::execute` are not covered by an `eval_with_limits` invocation.
+
+## Host primitives
+
+`Interpreter::register_primitive` makes a Rust function callable from Smalltalk:
+
+```rust,no_run
+use std::sync::Arc;
+use st::{Interpreter, memory::Value};
+
+let interpreter = Interpreter::new(r"C:\my-smalltalk")?;
+interpreter.register_primitive(
+    "Host_log",
+    Arc::new(|receiver, args| {
+        if let [Value::String(text)] = args {
+            eprintln!("{}", text.to_rust_string()?);
+        }
+        Ok(receiver.clone())
+    }),
+)?;
+interpreter.load_source(
+    "Object subclass: Log [ Log class >> info: text [ <primitive: Host_log> ^self ] ]",
+)?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+Built-in primitives take precedence over host primitives with the same name;
+names starting with `VMpr_Terminal_` and `VMpr_TCP` are reserved. An error
+returned by the function aborts the evaluation. If no function is registered,
+the method body runs as fallback. Host functions can be called concurrently and
+are not bounded by `ExecutionLimits`.
