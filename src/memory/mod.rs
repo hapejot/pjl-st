@@ -45,7 +45,7 @@ impl SmalltalkObject {
             data.values
                 .try_reserve(additional)
                 .map_err(|e| format!("Cannot allocate instance variable {index}: {e}"))?;
-            data.values.resize(len, Value::Undefined);
+            data.values.resize(len, Value::Nil);
         }
         data.values[index] = value;
         drop(data);
@@ -56,7 +56,7 @@ impl SmalltalkObject {
     pub fn get_instance_var(&self, index: usize) -> Result<Value, String> {
         let data = self.0.lock().map_err(|e| format!("Object lock: {e}"))?;
         if index >= data.values.len() {
-            Ok(Value::Undefined)
+            Ok(Value::Nil)
         } else {
             Ok(data.values[index].clone())
         }
@@ -137,7 +137,7 @@ impl SmalltalkClass {
             .ok_or("Instance specification overflow")?;
         let metaobj = SmalltalkObject(Arc::new(Mutex::new(SmalltalkObjectData {
             class: metacls,
-            values: vec![Value::Undefined, Value::Undefined, Value::Integer(spec)],
+            values: vec![Value::Nil, Value::Nil, Value::Integer(spec)],
         })));
         let cls = SmalltalkClass(Arc::new(Mutex::new(SmalltalkClassData {
             name,
@@ -197,7 +197,7 @@ impl SmalltalkClass {
         let spec = self.meta()?.get_instance_var(2)?;
         let meta_obj = SmalltalkObject(Arc::new(Mutex::new(SmalltalkObjectData {
             class: meta_class,
-            values: vec![Value::Undefined, Value::Undefined, spec],
+            values: vec![Value::Nil, Value::Nil, spec],
         })));
         let mut data = self.0.lock().map_err(|e| format!("Class lock: {e}"))?;
         data.meta = Some(meta_obj);

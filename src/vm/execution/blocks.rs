@@ -8,6 +8,16 @@ use crate::{memory::Value, vm::error::RuntimeError};
 use super::{Execution, ExecutionData};
 
 impl Execution {
+    pub(crate) fn block_parameter_count(&self) -> Result<usize, RuntimeError> {
+        let exec = self.lock()?;
+        let block_id = exec.block.ok_or(RuntimeError::BlockNotCallable)?;
+        exec.code
+            .blocks()
+            .get(block_id)
+            .map(|block| block.parameter_count)
+            .ok_or(RuntimeError::BlockNotFound(block_id))
+    }
+
     pub(crate) fn invoke_block(
         &self,
         caller: &Execution,

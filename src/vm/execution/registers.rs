@@ -50,7 +50,7 @@ impl Execution {
             registers
                 .try_reserve(len - registers.len())
                 .map_err(|_| RuntimeError::RegisterAllocation(register))?;
-            registers.resize(len, Value::Undefined);
+            registers.resize(len, Value::Nil);
         }
         registers[reg] = value;
         Ok(())
@@ -58,9 +58,7 @@ impl Execution {
 
     fn internal_get_register(&self, reg: usize) -> Result<Option<Value>, RuntimeError> {
         let exec = self.lock()?;
-        Ok(Some(
-            exec.registers.get(reg).cloned().unwrap_or(Value::Undefined),
-        ))
+        Ok(Some(exec.registers.get(reg).cloned().unwrap_or(Value::Nil)))
     }
 
     pub fn get(&self, reg: Register) -> Result<Option<Value>, RuntimeError> {

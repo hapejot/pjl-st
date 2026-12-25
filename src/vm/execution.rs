@@ -124,7 +124,7 @@ impl Execution {
     ) -> Self {
         Self::new_with_budget(
             vm,
-            Value::Undefined,
+            Value::Nil,
             vec![],
             code,
             0,

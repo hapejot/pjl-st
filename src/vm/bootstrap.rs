@@ -8,8 +8,8 @@ use crate::memory::{SmalltalkClass, Value};
 use super::{
     VirtualMachine, VirtualMachineState, numbers,
     primitives::{
-        execution_value0, execution_value1, execution_value2, integer_bit_and, integer_bit_shift,
-        meta_class_new,
+        execution_cull, execution_value0, execution_value1, execution_value2, integer_bit_and,
+        integer_bit_shift, meta_class_new, nil_basic_new,
     },
 };
 
@@ -55,8 +55,13 @@ impl VirtualMachine {
         let execution_class = SmalltalkClass::new("Execution", Some(object_class.clone()), vec![])?;
 
         let nil_class = SmalltalkClass::new("Nil", Some(object_class.clone()), vec![])?;
-        let undefined_class =
-            SmalltalkClass::new("UndefinedObject", Some(object_class.clone()), vec![])?;
+        // `Value::Nil`, bound to `nil` below, is the only instance of Nil.
+        for selector in ["basicNew", "basicNew:", "new", "new:"] {
+            nil_class
+                .meta()?
+                .class()?
+                .insert_method(selector, Value::NativeMethod(nil_basic_new))?;
+        }
 
         for class in [&integer_class, &float_class] {
             class.insert_method("+", Value::NativeMethod(numbers::add))?;
@@ -76,6 +81,7 @@ impl VirtualMachine {
         integer_class.insert_method("bitAnd:", Value::NativeMethod(integer_bit_and))?;
         integer_class.insert_method("bitShift:", Value::NativeMethod(integer_bit_shift))?;
         execution_class.insert_method("value", Value::NativeMethod(execution_value0))?;
+        execution_class.insert_method("cull:", Value::NativeMethod(execution_cull))?;
         execution_class.insert_method("value:", Value::NativeMethod(execution_value1))?;
         execution_class.insert_method("value:value:", Value::NativeMethod(execution_value2))?;
         // integer_methods.insert("-", Value::Method(Arc::new(CompiledMethod::default())));
@@ -98,7 +104,7 @@ impl VirtualMachine {
         st.insert("Execution", execution_class.clone().into());
         st.insert("Nil", nil_class.clone().into());
         st.insert("nil", Value::Nil);
-        st.insert("UndefinedObject", undefined_class.clone().into());
+        st.insert("UndefinedObject", nil_class.clone().into());
         meta_class.insert_method("basicNew", Value::NativeMethod(meta_class_new))?;
         // object_class.set_meta(meta_class.clone());
         st.insert("Behavior", meta_class.clone().into());

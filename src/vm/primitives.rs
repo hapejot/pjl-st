@@ -67,6 +67,21 @@ pub(super) fn execution_value1(
     }
 }
 
+/// Evaluate a block with the argument, or without it if the block takes none.
+pub(super) fn execution_cull(
+    caller: &Execution,
+    receiver: Value,
+    args: Vec<Value>,
+) -> Result<Value, Box<dyn Error + Send + Sync>> {
+    match receiver {
+        Value::Execution(block) if block.block_parameter_count()? == 0 => {
+            block.invoke_block(caller, &[])
+        }
+        Value::Execution(block) => block.invoke_block(caller, &args),
+        _ => Err("Execution cull: requires a block".into()),
+    }
+}
+
 pub(super) fn execution_value2(
     caller: &Execution,
     receiver: Value,
@@ -165,6 +180,14 @@ pub(super) fn array_size(
     }
     let array = array.lock().map_err(|e| format!("Array lock: {e}"))?;
     Ok(Value::Integer(i64::try_from(array.len())?))
+}
+
+pub(super) fn nil_basic_new(
+    _: &Execution,
+    _: Value,
+    _: Vec<Value>,
+) -> Result<Value, Box<dyn Error + Send + Sync>> {
+    Err("nil is the only instance of Nil".into())
 }
 
 pub(super) fn meta_class_new(
