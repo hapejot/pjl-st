@@ -334,13 +334,13 @@ fn runtime_error_shows_smalltalk_stack() {
 }
 
 #[test]
-fn runtime_error_identifies_send_to_undefined() {
+fn unassigned_variable_is_nil_in_runtime_error() {
     let vm = VirtualMachine::new();
     let cm = compile_statements(&parse_eval("| x | ^x bitAt: 5").unwrap()).unwrap();
 
     let message = vm.execute_method(cm).unwrap_err().to_string();
-    assert!(message.starts_with("Cannot send a message to an undefined value"));
-    assert!(message.contains("send #bitAt: to undefined"));
+    assert!(message.starts_with("Nil does not understand #bitAt:"));
+    assert!(message.contains("send #bitAt: to nil"));
 }
 
 #[test]

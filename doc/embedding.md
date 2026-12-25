@@ -124,6 +124,12 @@ their elements in order and create a fresh array on each execution. Literal
 arrays (`#(...)`) support numbers, strings, characters, symbols, booleans, nil
 and nested literal arrays; unsupported elements produce a runtime error.
 Symbols are distinct `Value::Symbol` values.
+
+`nil` (`Value::Nil`) is created by the runtime and is the only instance of class
+`Nil`; `UndefinedObject` is another name for that class. `Nil basicNew` and
+`Nil new` are errors. Unassigned variables and instance variables are nil.
+`isNil`, `notNil`, `ifNil:` and `ifNotNil:` are defined in `Object` and
+overridden in `Nil`. `ifNotNil:` accepts blocks with one or no parameter.
 The low-level parser distinguishes `SmalltalkNode::Array`, `ByteArray`, and
 `DynamicArray`.
 

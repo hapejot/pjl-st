@@ -95,7 +95,7 @@ impl VirtualMachine {
         &self,
         method: CompiledMethod,
     ) -> Result<Value, Box<dyn Error + Send + Sync>> {
-        let exec = Execution::new(self, Value::Undefined, vec![], method, 0);
+        let exec = Execution::new(self, Value::Nil, vec![], method, 0);
         exec.execute()
     }
 

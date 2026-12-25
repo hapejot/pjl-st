@@ -1783,3 +1783,79 @@ fn unregistered_host_primitive_runs_fallback() {
         Ok(Value::Integer(42))
     ));
 }
+
+#[test]
+fn nil_is_the_only_instance_of_its_class() {
+    let interpreter = interpreter();
+    interpreter
+        .load_source(
+            "Object subclass: NilProbe [
+                | slot |
+                slot [ ^slot ]
+                temporary [ | x | ^x ]
+                temporaryIsNil [ | x | ^x isNil ]
+            ]",
+        )
+        .unwrap();
+    for expression in [
+        "nil isNil",
+        "nil notNil not",
+        "nil class == Nil",
+        "UndefinedObject == Nil",
+        "NilProbe basicNew slot isNil",
+        "NilProbe basicNew slot == nil",
+        "NilProbe basicNew temporary == nil",
+        "NilProbe basicNew temporaryIsNil",
+        "(Array new: 1) first isNil",
+        "self isNil",
+        "(nil ifNil: [7]) = 7",
+        "(3 ifNil: [7]) = 3",
+        "(nil ifNotNil: [:x | x]) isNil",
+        "(3 ifNotNil: [:x | x + 1]) = 4",
+        "(3 ifNotNil: [5]) = 5",
+        "(nil ifNil: [0] ifNotNil: [:x | x]) = 0",
+        "(3 ifNil: [0] ifNotNil: [:x | x]) = 3",
+        "(nil ifNotNil: [:x | x] ifNil: [0]) = 0",
+        "(3 ifNotNil: [:x | x] ifNil: [0]) = 3",
+    ] {
+        let result = interpreter.eval(&format!("^{expression}"));
+        assert!(
+            matches!(result, Ok(Value::Boolean(true))),
+            "{expression}: {result:?}"
+        );
+    }
+    for receiver in [
+        "3",
+        "1.5",
+        "'a'",
+        "#a",
+        "$a",
+        "true",
+        "false",
+        "#(1)",
+        "[1]",
+        "Object",
+        "Nil",
+        "NilProbe basicNew",
+    ] {
+        for expression in [
+            format!("({receiver}) isNil not"),
+            format!("({receiver}) notNil"),
+        ] {
+            let result = interpreter.eval(&format!("^{expression}"));
+            assert!(
+                matches!(result, Ok(Value::Boolean(true))),
+                "{expression}: {result:?}"
+            );
+        }
+    }
+    for expression in ["Nil basicNew", "Nil new", "Nil basicNew: 1", "Nil new: 1"] {
+        let error = interpreter.eval(&format!("^{expression}")).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("nil is the only instance of Nil"),
+            "{expression}: {error}"
+        );
+    }
+}
