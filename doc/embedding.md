@@ -366,6 +366,18 @@ compilation, memory, or work performed by native code or debugger callbacks.
 Excessively high depth limits may still exhaust the Rust stack. Low-level calls
 to `Execution::execute` are not covered by an `eval_with_limits` invocation.
 
+## Known issues
+
+* **`^x := 3` is a parse error.** An assignment directly after `^` is not
+  accepted. Write `^(x := 3)` or `x := 3. ^x`.
+* **A local variable that is read and then assigned within the same expression
+  yields its new value for the earlier read.** With `x := 1`, `x + (x := 5)`
+  answers 10 instead of 6, and `self a: x b: (x := 5)` passes 5 twice. The same
+  happens when the assignment is inside a block, as in `x + [x := 5] value`. No
+  error is raised. Instance variables and brace arrays such as `{x. x := 5}` are
+  evaluated correctly. Assign in a separate statement and keep the old value in
+  another variable: `old := x. x := 5. old + x`.
+
 ## Host primitives
 
 `Interpreter::register_primitive` makes a Rust function callable from Smalltalk:
