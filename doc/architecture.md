@@ -28,7 +28,7 @@ compiles method bodies; it does not execute them as scripts.
   [register access](../src/vm/execution/registers.rs), and
   [blocks](../src/vm/execution/blocks.rs).
 - [Memory](../src/memory/mod.rs): runtime values, objects, and classes;
-  [strings](../src/memory/string.rs) stores mutable BMP strings; and
+  [strings](../src/memory/string.rs) stores mutable Unicode strings; and
   [formatting](../src/memory/format.rs) handles their display.
 
 ## Invariants

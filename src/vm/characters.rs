@@ -41,10 +41,9 @@ pub(super) fn create(
     if class.name()? != "Character" {
         return Err("Character value: requires Character".into());
     }
-    let code_point =
-        u32::try_from(*code_point).map_err(|_| "Character code must be between 0 and 65535")?;
-    let character = char::from_u32(code_point)
-        .filter(|character| u32::from(*character) <= 0xffff)
-        .ok_or("Character code must be between 0 and 65535")?;
+    let character = u32::try_from(*code_point)
+        .ok()
+        .and_then(char::from_u32)
+        .ok_or("Character code must be a Unicode scalar value (0 to 1114111, no surrogates)")?;
     Ok(Value::Character(character))
 }

@@ -445,11 +445,6 @@ impl SmalltalkParser {
                     "STRING" => {
                         let text =
                             self.current_raw[1..self.current_raw.len() - 1].replace("''", "'");
-                        if text.chars().any(|character| u32::from(character) > 0xffff) {
-                            return Err(self
-                                .error_msg("Symbol contains a character outside the BMP")
-                                .into());
-                        }
                         let symbol = StringTable::get(&format!("#{text}"));
                         self.advance();
                         Ok(SmalltalkNode::Symbol(symbol))
