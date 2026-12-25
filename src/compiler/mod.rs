@@ -356,7 +356,11 @@ impl SmalltalkCompiler {
             SmalltalkNode::Assignment { variable, value } => {
                 if let Some(dst) = self.var_allocation.get(variable) {
                     let r = self.compile_node(Some(dst), value)?;
-                    Ok(r)
+                    // A nested assignment (a := b := 1) answers its own variable.
+                    if r != dst {
+                        self.add_instruction(Instruction::Move { dst, src: r });
+                    }
+                    Ok(dst)
                 } else {
                     if let Some(index) = self.instance_vars.iter().position(|x| x == variable) {
                         let r = self.compile_node(None, value)?;

@@ -82,7 +82,8 @@ pub(super) fn execution_cull(
     }
 }
 
-pub(super) fn execution_value2(
+/// Evaluate a block with two or more arguments; the block checks their number.
+pub(super) fn execution_value_args(
     caller: &Execution,
     receiver: Value,
     args: Vec<Value>,
