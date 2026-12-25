@@ -1085,6 +1085,7 @@ fn quoted_symbols_and_string_collection_operations_work() {
         ("^#'don''t' asString", "don't"),
         ("^#'' asString", ""),
         ("^#'äΩ' asString", "äΩ"),
+        ("^#'a😀' asString", "a😀"),
         ("^'ab' , #cd", "abcd"),
         ("^#ab , 'cd'", "abcd"),
         ("^#ab , #cd", "abcd"),
@@ -1110,9 +1111,6 @@ fn quoted_symbols_and_string_collection_operations_work() {
         interpreter.eval("^(#(#'hello world' #'don''t') at: 2) asString"),
         Ok(Value::String(value)) if value.to_rust_string().unwrap() == "don't"
     ));
-    let error = interpreter.eval("^#'😀'").unwrap_err();
-    assert!(matches!(error, InterpreterError::Parse(_)), "{error}");
-    assert!(error.to_string().contains("outside the BMP"), "{error}");
 }
 
 #[test]
@@ -1442,6 +1440,7 @@ fn characters_support_basic_messages_and_string_conversion() {
     }
     for (source, expected) in [
         ("^$ä asString", "ä"),
+        ("^$😀 asString", "😀"),
         ("^('äΩ' at: 2) asString", "Ω"),
         ("^((String new: 1) at: 1) asString", "\0"),
         (
@@ -1454,17 +1453,67 @@ fn characters_support_basic_messages_and_string_conversion() {
             "{source}"
         );
     }
+    let error = interpreter
+        .eval("^Character basicNew")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("cannot be created with basicNew"), "{error}");
+}
+
+#[test]
+fn characters_outside_the_bmp_count_as_one_character() {
+    let interpreter = interpreter();
     for (source, expected) in [
-        ("^$😀 asString", "outside the BMP"),
-        ("^Character basicNew", "cannot be created with basicNew"),
+        ("^'a😀b' size", 3),
+        ("^#'a😀b' size", 3),
+        ("^('a😀b' substrings: '😀') size", 2),
+        // A family emoji is several characters joined by U+200D.
+        ("^'👨\u{200d}👩' size", 3),
+    ] {
+        assert!(
+            matches!(interpreter.eval(source), Ok(Value::Integer(value)) if value == expected),
+            "{source}"
+        );
+    }
+    for source in [
+        "^('a😀b' at: 2) = $😀",
+        "^('a😀b' at: 3) = $b",
+        "^(#'a😀b' at: 2) = $😀",
+        "^(Character value: 128512) = $😀",
+        "^'a😀b' = ('a' , '😀b')",
+        "^'😀' hash = '😀' copy hash",
+        "^'a😀b' includesSubstring: '😀'",
+        "^'a😀' asSymbol == #'a😀'",
+    ] {
+        assert!(
+            matches!(interpreter.eval(source), Ok(Value::Boolean(true))),
+            "{source}"
+        );
+    }
+    for (source, expected) in [
+        ("| text | text := 'abc'. text at: 2 put: $😀. ^text", "a😀c"),
+        ("| text | text := 'a😀c'. text at: 2 put: $b. ^text", "abc"),
+        ("^'a😀' asUppercase", "A😀"),
+        ("^'a😀b' select: [:each | each = $😀]", "😀"),
+        ("^'x' , '😀' asSymbol", "x😀"),
+    ] {
+        assert!(
+            matches!(interpreter.eval(source), Ok(Value::String(value)) if value.to_rust_string().unwrap() == expected),
+            "{source}"
+        );
+    }
+    for source in [
+        "^Character value: -1",
+        "^Character value: 55296",
+        "^Character value: 1114112",
     ] {
         let error = interpreter.eval(source).unwrap_err().to_string();
-        assert!(error.contains(expected), "{source}: {error}");
+        assert!(error.contains("Unicode scalar value"), "{source}: {error}");
     }
 }
 
 #[test]
-fn bmp_strings_support_indexing_mutation_and_basic_messages() {
+fn strings_support_indexing_mutation_and_basic_messages() {
     let interpreter = interpreter();
     assert!(matches!(
         interpreter.eval("^'äΩ' size"),
@@ -1547,26 +1596,21 @@ fn string_literals_are_fresh_in_methods_blocks_and_literal_arrays() {
 }
 
 #[test]
-fn strings_reject_invalid_indices_characters_and_non_bmp_input() {
+fn strings_reject_invalid_indices_and_arguments() {
     let interpreter = interpreter();
     for (source, expected) in [
         ("^'a' at: 0", "out of bounds"),
         ("^'a' at: 2", "out of bounds"),
         ("^'a' at: true", "integer index"),
         ("^'a' at: 1 put: 1", "integer index and a character"),
-        ("^'a' at: 1 put: $😀", "BMP"),
         ("^String new: -1", "non-negative integer"),
         ("^'a' , 1", "string argument"),
     ] {
         let error = interpreter.eval(source).unwrap_err().to_string();
         assert!(error.contains(expected), "{source}: {error}");
     }
-    let error = interpreter.eval("^'😀'").unwrap_err();
-    assert!(matches!(error, InterpreterError::Parse(_)), "{error}");
-    assert!(error.to_string().contains("outside the BMP"), "{error}");
-    assert!(Value::try_from("😀").is_err());
     assert!(
-        matches!(Value::try_from("äΩ"), Ok(Value::String(value)) if value.to_rust_string().unwrap() == "äΩ")
+        matches!(Value::try_from("äΩ😀"), Ok(Value::String(value)) if value.to_rust_string().unwrap() == "äΩ😀")
     );
 }
 

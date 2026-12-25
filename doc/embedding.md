@@ -239,28 +239,29 @@ precision for large integers; comparisons avoid that conversion loss. Division
 by zero returns an error for both types. Float values cannot be constructed
 with `Float basicNew`.
 
-Strings are mutable, 16-bit BMP character sequences. `size` counts characters,
-`at:` uses 1-based indexing, and `at:put:` accepts a character; characters
-outside the BMP are rejected. `String new:` initializes its slots to NUL.
+Strings are mutable sequences of Unicode characters (scalar values). `size`
+counts characters, `at:` uses 1-based indexing, and `at:put:` accepts any
+character. An emoji such as `😀` is one character; emojis composed of several
+code points count once per code point. `String new:` initializes its slots to
+NUL.
 String literals are fresh on each execution. Literal arrays containing strings
 are rebuilt along the paths to mutable strings or byte arrays; other literal
 arrays retain their existing shared behavior. String operations include `size`,
 `at:`, `at:put:`, `=`, `,`, `asString`, `asSymbol`, `copy`, and `isString`.
 
 Characters are immediate values and support `class`, `=`, `==`, `isCharacter`,
-and `asString`. Character literals and Rust `Value::Character` can represent
-Unicode characters outside the BMP, but `asString` rejects those characters
-because strings are limited to the BMP. `asString` creates a fresh mutable
-string. `Character basicNew` is not supported.
+and `asString`. `Character value:` accepts every Unicode scalar value (0 to
+1114111 without the surrogates 55296 to 57343). `asString` creates a fresh
+mutable string. `Character basicNew` is not supported.
 
-Symbols are immutable, interned BMP character sequences. They support `class`,
+Symbols are immutable, interned character sequences. They support `class`,
 `size`, `basicSize`, `at:`, `basicAt:`, `=`, `==`, `asSymbol`, `asString`,
 `copy`, `isString`, and `isSymbol`; mutation via `at:put:` or `basicAt:put:`
 fails. `asString` creates a fresh mutable string, and `String>>asSymbol` or
 `Symbol class>>intern:` interns a snapshot of its input. Equality with a
 string is false. Concatenating strings or symbols with `,` returns a fresh
 String. Quoted symbol literals such as `#'hello world'` support escaped
-quotes and BMP characters. Interned symbol text, including
+quotes and any Unicode character. Interned symbol text, including
 text created at runtime, remains allocated for the process lifetime.
 
 `ByteArray` stores mutable bytes in the range 0-255. `new:` initializes bytes
@@ -271,9 +272,8 @@ an `Arc<Mutex<Vec<u8>>>`; release its guard before calling the interpreter.
 
 The public Rust representation has changed: `Value::String` contains a
 `SmalltalkString`, while symbols use `Value::Symbol` with a leading `#`
-(not part of the symbol text). Host-created symbols must use that prefix and
-contain only BMP characters. Use `Value::try_from`
-to construct a string and `SmalltalkString::to_rust_string` to read it.
+(not part of the symbol text). Host-created symbols must use that prefix.
+Use `Value::try_from` to construct a string and `SmalltalkString::to_rust_string` to read it.
 These operations return errors for invalid input or poisoned locks.
 
 The library does not install a tracing subscriber or start a debugger. The

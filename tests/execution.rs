@@ -168,13 +168,8 @@ fn floating_point_comparisons_handle_non_finite_values() {
 #[test]
 fn malformed_host_symbols_are_rejected_on_dispatch() {
     let vm = VirtualMachine::new();
-    for (symbol, expected) in [
-        ("missing-prefix", "start with #"),
-        ("#😀", "outside the BMP"),
-    ] {
-        let error = send_message(&vm, Value::Symbol(symbol), "class", vec![]).unwrap_err();
-        assert!(error.to_string().contains(expected), "{error}");
-    }
+    let error = send_message(&vm, Value::Symbol("missing-prefix"), "class", vec![]).unwrap_err();
+    assert!(error.to_string().contains("start with #"), "{error}");
 }
 
 #[test]
@@ -441,13 +436,6 @@ fn malformed_bytecode_returns_errors() {
                 elements: vec![Register::Number(1, 0)],
             },
             "Register r1-0 not assigned",
-        ),
-        (
-            Instruction::CreateString {
-                dst: Register::Result,
-                value: "😀".to_owned(),
-            },
-            "outside the BMP",
         ),
     ] {
         let method = CompiledMethod::new(vec![instruction], vec![], 0);

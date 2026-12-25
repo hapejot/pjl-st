@@ -1,36 +1,34 @@
 use std::sync::{Arc, Mutex};
 
+/// A mutable string with one slot per Unicode character.
 #[derive(Debug, Clone)]
-pub struct SmalltalkString(Arc<Mutex<Vec<u16>>>);
+pub struct SmalltalkString(Arc<Mutex<Vec<char>>>);
 
 impl SmalltalkString {
     pub fn new(value: &str) -> Result<Self, String> {
-        if value.chars().any(|character| u32::from(character) > 0xffff) {
-            return Err("String contains a character outside the BMP".into());
-        }
-        let mut units = Vec::new();
-        units
+        let mut characters = Vec::new();
+        characters
             .try_reserve_exact(value.chars().count())
             .map_err(|error| format!("Cannot allocate String: {error}"))?;
-        units.extend(value.encode_utf16());
-        Ok(Self(Arc::new(Mutex::new(units))))
+        characters.extend(value.chars());
+        Ok(Self(Arc::new(Mutex::new(characters))))
     }
 
     pub fn to_rust_string(&self) -> Result<String, String> {
-        let units = self
+        let characters = self
             .0
             .lock()
             .map_err(|error| format!("String lock: {error}"))?;
-        String::from_utf16(&units).map_err(|error| format!("Invalid String: {error}"))
+        Ok(characters.iter().collect())
     }
 
     pub(crate) fn with_size(size: usize) -> Result<Self, String> {
-        let mut units = Vec::new();
-        units
+        let mut characters = Vec::new();
+        characters
             .try_reserve_exact(size)
             .map_err(|error| format!("Cannot allocate String: {error}"))?;
-        units.resize(size, 0);
-        Ok(Self(Arc::new(Mutex::new(units))))
+        characters.resize(size, '\0');
+        Ok(Self(Arc::new(Mutex::new(characters))))
     }
 
     pub(crate) fn len(&self) -> Result<usize, String> {
@@ -52,23 +50,20 @@ impl SmalltalkString {
     }
 
     pub(crate) fn at(&self, index: i64) -> Result<char, String> {
-        let units = self
+        let characters = self
             .0
             .lock()
             .map_err(|error| format!("String lock: {error}"))?;
-        let unit = units[Self::index(index, units.len())?];
-        char::from_u32(u32::from(unit)).ok_or_else(|| "Invalid String character".into())
+        Ok(characters[Self::index(index, characters.len())?])
     }
 
     pub(crate) fn at_put(&self, index: i64, character: char) -> Result<(), String> {
-        let unit = u16::try_from(u32::from(character))
-            .map_err(|_| "String character must be in the BMP")?;
-        let mut units = self
+        let mut characters = self
             .0
             .lock()
             .map_err(|error| format!("String lock: {error}"))?;
-        let index = Self::index(index, units.len())?;
-        units[index] = unit;
+        let index = Self::index(index, characters.len())?;
+        characters[index] = character;
         Ok(())
     }
 
@@ -78,10 +73,7 @@ impl SmalltalkString {
 
     pub(crate) fn try_format(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.0.try_lock() {
-            Ok(units) => match String::from_utf16(&units) {
-                Ok(value) => write!(f, "{value}"),
-                Err(error) => write!(f, "<String invalid: {error}>"),
-            },
+            Ok(characters) => write!(f, "{}", characters.iter().collect::<String>()),
             Err(error) => write!(f, "<String unavailable: {error}>"),
         }
     }

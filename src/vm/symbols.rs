@@ -8,11 +8,7 @@ use crate::{
 };
 
 pub(super) fn text(symbol: &str) -> Result<&str, String> {
-    let text = symbol.strip_prefix('#').ok_or("Symbol must start with #")?;
-    if text.chars().any(|character| u32::from(character) > 0xffff) {
-        return Err("Symbol contains a character outside the BMP".into());
-    }
-    Ok(text)
+    Ok(symbol.strip_prefix('#').ok_or("Symbol must start with #")?)
 }
 
 pub(super) fn intern_value(value: Value) -> Result<Value, Box<dyn Error + Send + Sync>> {
