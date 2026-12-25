@@ -130,6 +130,17 @@ Symbols are distinct `Value::Symbol` values.
 `Nil new` are errors. Unassigned variables and instance variables are nil.
 `isNil`, `notNil`, `ifNil:` and `ifNotNil:` are defined in `Object` and
 overridden in `Nil`. `ifNotNil:` accepts blocks with one or no parameter.
+
+Strings and symbols support `asLowercase`, `asUppercase`, `trimSeparators`,
+`includesSubstring:`, `substrings`, `substrings:` (any of the given characters
+separates; empty parts are dropped; the result is an Array), `asNumber` and
+`asInteger`. The conversions use a decimal point and answer nil for other text.
+Integers and floats support `printString` and `displayString`.
+
+`Interpreter::embedded(&[])` loads the Smalltalk sources compiled into the
+library and needs no files at run time. Its argument names sources to leave out,
+for example `&["local/TCPServer.st"]`. This hides their classes only; loaded
+sources can still declare the primitives themselves.
 The low-level parser distinguishes `SmalltalkNode::Array`, `ByteArray`, and
 `DynamicArray`.
 

@@ -15,7 +15,7 @@ pub(super) fn text(symbol: &str) -> Result<&str, String> {
     Ok(text)
 }
 
-fn intern_value(value: Value) -> Result<Value, Box<dyn Error + Send + Sync>> {
+pub(super) fn intern_value(value: Value) -> Result<Value, Box<dyn Error + Send + Sync>> {
     match value {
         Value::String(value) => {
             let value = value.to_rust_string()?;

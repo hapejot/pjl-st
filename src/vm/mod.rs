@@ -22,6 +22,7 @@ mod strings;
 mod symbols;
 mod tcp;
 pub(crate) mod terminal;
+mod text;
 
 pub mod block;
 pub mod error;

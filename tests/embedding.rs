@@ -1859,3 +1859,79 @@ fn nil_is_the_only_instance_of_its_class() {
         );
     }
 }
+
+#[test]
+fn strings_convert_split_and_search_text() {
+    let interpreter = interpreter();
+    for expression in [
+        "'ÄÖ Straße' asLowercase = 'äö straße'",
+        "'äö straße' asUppercase = 'ÄÖ STRASSE'",
+        "#Abc asLowercase == #abc",
+        "'  a b	' trimSeparators = 'a b'",
+        "'' trimSeparators = ''",
+        "'Hannover' includesSubstring: 'nov'",
+        "('Hannover' includesSubstring: 'Nov') not",
+        "'abc' includesSubstring: #b",
+        "('a/b//c' substrings: '/') size = 3",
+        "(('a/b//c' substrings: $/) at: 3) = 'c'",
+        "('a=1&b=2' substrings: '=&') size = 4",
+        "(('  x  y ' substrings) inject: '' into: [:all :each | all, each]) = 'xy'",
+        "('' substrings: ',') size = 0",
+        "('a,b' subStrings: ',') size = 2",
+        "'12' asNumber = 12",
+        "' -9.5 ' asNumber = -9.5",
+        "'+7' asInteger = 7",
+        "'9,5' asNumber isNil",
+        "'12a' asNumber isNil",
+        "'1.' asNumber isNil",
+        "'-' asNumber isNil",
+        "'' asNumber isNil",
+        "'NaN' asNumber isNil",
+        "'1.5' asInteger isNil",
+        "3 printString = '3'",
+        "-3 displayString = '-3'",
+        "28.5 printString = '28.5'",
+        "3.0 printString = '3.0'",
+        "('Menge: ', 3 printString) = 'Menge: 3'",
+        "3 asString = '3'",
+        "28.5 printString asNumber = 28.5",
+    ] {
+        let result = interpreter.eval(&format!("^{expression}"));
+        assert!(
+            matches!(result, Ok(Value::Boolean(true))),
+            "{expression}: {result:?}"
+        );
+    }
+    for (expression, message) in [
+        ("'99999999999999999999' asNumber", "Integer out of range"),
+        ("'abc' includesSubstring: 1", "requires a string or symbol"),
+        ("'abc' substrings: 1", "requires a string or symbol"),
+    ] {
+        let error = interpreter.eval(&format!("^{expression}")).unwrap_err();
+        assert!(error.to_string().contains(message), "{expression}: {error}");
+    }
+}
+
+#[test]
+fn embedded_sources_match_the_boot_file() {
+    let embedded = Interpreter::embedded(&[]).unwrap();
+    for expression in [
+        "nil isNil",
+        "TCPServerSocket isNil not",
+        "'A' asLowercase = 'a'",
+    ] {
+        let result = embedded.eval(&format!("^{expression}"));
+        assert!(
+            matches!(result, Ok(Value::Boolean(true))),
+            "{expression}: {result:?}"
+        );
+    }
+    let reduced = Interpreter::embedded(&["local/TCPServer.st"]).unwrap();
+    assert!(reduced.eval("^TCPServerSocket").is_err());
+    assert!(matches!(
+        reduced.eval("^nil isNil"),
+        Ok(Value::Boolean(true))
+    ));
+    let error = Interpreter::embedded(&["local/Missing.st"]).err().unwrap();
+    assert!(error.to_string().contains("local/Missing.st"), "{error}");
+}
