@@ -8,6 +8,7 @@ use std::{
     },
 };
 
+use include_dir::{Dir, include_dir};
 use tracing::info;
 
 use crate::{
@@ -91,6 +92,17 @@ impl Drop for SourceLease<'_> {
     }
 }
 
+static BOOT_MANIFEST: &str = include_str!("../boot.yaml");
+static KERNEL_SOURCES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/smalltalk/kernel");
+static LOCAL_SOURCES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/smalltalk/local");
+
+fn bootstrap_error(path: &Path, source: Box<dyn Error + Send + Sync>) -> InterpreterError {
+    InterpreterError::Bootstrap {
+        path: path.to_owned(),
+        source,
+    }
+}
+
 impl Interpreter {
     /// Load `boot.yaml` and the `smalltalk` directory under the given root.
     pub fn new(root: impl AsRef<Path>) -> Result<Self, InterpreterError> {
@@ -103,14 +115,57 @@ impl Interpreter {
         let boot_file = boot_file.as_ref();
         info!("boot path: {:?}", boot_file.parent());
         let source_root = boot_file.parent().unwrap().join("smalltalk");
-        let bootstrap_error =
-            |path: &Path, source: Box<dyn Error + Send + Sync>| InterpreterError::Bootstrap {
-                path: path.to_owned(),
-                source,
-            };
         let manifest = std::fs::read_to_string(boot_file)
             .map_err(|error| bootstrap_error(boot_file, Box::new(error)))?;
-        let manifest: serde_yaml::Value = serde_yaml::from_str(&manifest)
+        Self::boot(boot_file, &manifest, |package, file| {
+            let path = source_root.join(package).join(file);
+            match std::fs::read_to_string(&path) {
+                Ok(source) => Ok(Some((path, source))),
+                Err(error) => Err(bootstrap_error(&path, Box::new(error))),
+            }
+        })
+    }
+
+    /// Load the Smalltalk sources compiled into this library, without file access.
+    ///
+    /// `excluded` names sources to leave out, such as `local/TCPServer.st`; unknown
+    /// names are an error. This only hides the classes of these files. It does not
+    /// disable the primitives, which any loaded source may still use.
+    pub fn embedded(excluded: &[&str]) -> Result<Self, InterpreterError> {
+        let boot_file = Path::new("<embedded>/boot.yaml");
+        let mut unused = excluded.to_vec();
+        let interpreter = Self::boot(boot_file, BOOT_MANIFEST, |package, file| {
+            let name = format!("{package}/{file}");
+            if excluded.contains(&name.as_str()) {
+                unused.retain(|excluded| *excluded != name);
+                return Ok(None);
+            }
+            let path = Path::new("<embedded>").join(&name);
+            let source = match package {
+                "kernel" => KERNEL_SOURCES.get_file(file),
+                "local" => LOCAL_SOURCES.get_file(file),
+                _ => None,
+            }
+            .and_then(|source| source.contents_utf8());
+            match source {
+                Some(source) => Ok(Some((path, source.to_owned()))),
+                None => Err(bootstrap_error(&path, "Source is not embedded".into())),
+            }
+        })?;
+        if !unused.is_empty() {
+            let message = format!("Unknown excluded sources: {}", unused.join(", "));
+            return Err(bootstrap_error(boot_file, message.into()));
+        }
+        Ok(interpreter)
+    }
+
+    /// Compile the sources listed in the manifest; `read` may leave one out.
+    fn boot(
+        boot_file: &Path,
+        manifest: &str,
+        mut read: impl FnMut(&str, &str) -> Result<Option<(PathBuf, String)>, InterpreterError>,
+    ) -> Result<Self, InterpreterError> {
+        let manifest: serde_yaml::Value = serde_yaml::from_str(manifest)
             .map_err(|error| bootstrap_error(boot_file, Box::new(error)))?;
         let packages = manifest.as_mapping().ok_or_else(|| {
             bootstrap_error(
@@ -135,11 +190,10 @@ impl Interpreter {
                 let file = file.as_str().ok_or_else(|| {
                     bootstrap_error(boot_file, "Boot file entry must be a string".into())
                 })?;
-                let path = source_root.join(package).join(file);
-                let source = std::fs::read_to_string(&path)
-                    .map_err(|error| bootstrap_error(&path, Box::new(error)))?;
-                vm.compile_src(&source)
-                    .map_err(|error| bootstrap_error(&path, error))?;
+                if let Some((path, source)) = read(package, file)? {
+                    vm.compile_src(&source)
+                        .map_err(|error| bootstrap_error(&path, error))?;
+                }
             }
         }
         Ok(Self {

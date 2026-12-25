@@ -124,6 +124,9 @@ impl Execution {
             (name, _, _) if name.starts_with("VMpr_Terminal_") => Ok(Some(
                 crate::vm::terminal::primitive(self, name, receiver, args)?,
             )),
+            (name, _, _) if name.starts_with("VMpr_Text_") => {
+                Ok(Some(crate::vm::text::primitive(name, receiver, args)?))
+            }
             (name, _, _) if name.starts_with("VMpr_TCP") => {
                 Ok(Some(crate::vm::tcp::primitive(self, name, receiver, args)?))
             }

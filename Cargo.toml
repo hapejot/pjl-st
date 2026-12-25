@@ -14,6 +14,7 @@ tracing-subscriber = { version = "*", features = ["env-filter"] }
 clap = { version = "*", features = ["derive"] }
 serde_yaml = { git = "https://github.com/hapejot/serde-yaml.git", version = "0.9.35" }
 crossterm = "*"
+include_dir = "0.7"
 directories = "6.0.0"
 
 [target.'cfg(windows)'.dependencies]
