@@ -1979,3 +1979,90 @@ fn embedded_sources_match_the_boot_file() {
     let error = Interpreter::embedded(&["local/Missing.st"]).err().unwrap();
     assert!(error.to_string().contains("local/Missing.st"), "{error}");
 }
+
+#[test]
+fn blocks_take_up_to_four_arguments_and_repeat() {
+    let interpreter = interpreter();
+    for (source, expected) in [
+        ("^[:a :b :c | a + b * c] value: 1 value: 2 value: 3", "9"),
+        (
+            "^[:a :b :c :d | a + b * c - d] value: 1 value: 2 value: 3 value: 4",
+            "5",
+        ),
+        ("| n | n := 0. [n := n + 1. n = 5 ifTrue: [^n]] repeat", "5"),
+        (
+            "^('a-b-c' copyReplaceAll: '-' with: ' + ') = 'a + b + c'",
+            "true",
+        ),
+        (
+            "^('Ticket {nr}' copyReplaceAll: '{nr}' with: '7') = 'Ticket 7'",
+            "true",
+        ),
+        ("^('aaa' copyReplaceAll: 'a' with: '') = ''", "true"),
+        ("^('abc' copyReplaceAll: 'x' with: 'y') = 'abc'", "true"),
+        ("^('ä🚀ä' copyReplaceAll: '🚀' with: 'ß') = 'äßä'", "true"),
+    ] {
+        let result = interpreter.eval(source);
+        assert_eq!(
+            result
+                .map(|value| value.to_string())
+                .map_err(|e| e.to_string()),
+            Ok(expected.to_string()),
+            "{source}"
+        );
+    }
+    let error = interpreter
+        .eval("^[:a :b | a] value: 1 value: 2 value: 3")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains('2') && error.contains('3'), "{error}");
+
+    // An endless loop, even with an empty block or an empty search text, hits the limit.
+    for source in ["[] repeat", "^'abc' copyReplaceAll: '' with: 'x'"] {
+        let error = interpreter
+            .eval_with_limits(
+                source,
+                ExecutionLimits {
+                    max_instructions: Some(100_000),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("Instruction limit exceeded"),
+            "{source}: {error}"
+        );
+    }
+}
+
+#[test]
+fn chained_assignments_set_every_variable() {
+    let interpreter = interpreter();
+    interpreter
+        .load_source(
+            "Object subclass: ChainExample [
+                | x y |
+                run [ | a b | a := x := b := y := 7. ^{a. b. x. y} ]
+                inBlock [ | a | ^[:p | | t | t := x := a := p. {t. x. a}] value: 9 ]
+            ]",
+        )
+        .unwrap();
+    for (source, expected) in [
+        ("| a b c | a := b := c := 7. ^{a. b. c}", "#(7 7 7)"),
+        ("| a b | a := b := 1. b := 2. ^{a. b}", "#(1 2)"),
+        (
+            "| a | a := 1. ^[:p | | t | t := a := p. {t. a}] value: 9",
+            "#(9 9)",
+        ),
+        ("| a b | ^[a := b := 3] value + a + b", "9"),
+        ("^ChainExample basicNew run", "#(7 7 7 7)"),
+        ("^ChainExample basicNew inBlock", "#(9 9 9)"),
+    ] {
+        assert_eq!(
+            interpreter.eval(source).unwrap().to_string(),
+            expected,
+            "{source}"
+        );
+    }
+}

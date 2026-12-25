@@ -8,7 +8,7 @@ use crate::memory::{SmalltalkClass, Value};
 use super::{
     VirtualMachine, VirtualMachineState, numbers,
     primitives::{
-        execution_cull, execution_value0, execution_value1, execution_value2, integer_bit_and,
+        execution_cull, execution_value_args, execution_value0, execution_value1, integer_bit_and,
         integer_bit_shift, meta_class_new, nil_basic_new,
     },
 };
@@ -83,7 +83,13 @@ impl VirtualMachine {
         execution_class.insert_method("value", Value::NativeMethod(execution_value0))?;
         execution_class.insert_method("cull:", Value::NativeMethod(execution_cull))?;
         execution_class.insert_method("value:", Value::NativeMethod(execution_value1))?;
-        execution_class.insert_method("value:value:", Value::NativeMethod(execution_value2))?;
+        for selector in [
+            "value:value:",
+            "value:value:value:",
+            "value:value:value:value:",
+        ] {
+            execution_class.insert_method(selector, Value::NativeMethod(execution_value_args))?;
+        }
         // integer_methods.insert("-", Value::Method(Arc::new(CompiledMethod::default())));
         // integer_methods.insert("*", Value::Method(Arc::new(CompiledMethod::default())));
         // integer_methods.insert("/", Value::Method(Arc::new(CompiledMethod::default())));
