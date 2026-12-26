@@ -21,6 +21,7 @@ use crate::{
 };
 
 mod blocks;
+mod cleanup;
 mod dispatch;
 mod instructions;
 mod registers;
@@ -189,7 +190,8 @@ impl Execution {
             .and_then(|()| self.check_method_arguments())
             .map_err(Box::<dyn Error + Send + Sync>::from)
             .and_then(|()| self.execute_instructions());
-        match (result, self.set_active(false)) {
+        let cleanup = self.set_active(false).and_then(|()| self.release_blocks());
+        match (result, cleanup) {
             (Err(error), Ok(())) if error.is::<RuntimeError>() => {
                 Err(ExecutionError::at(error, self.entry_frame()))
             }
